@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerro Gordo · Episode comparisons</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:4vw;background:#0c151b;color:#edf1ea;font:16px/1.55 system-ui}a{color:#83e3ce}small{font:13px monospace;color:#efba77;letter-spacing:1px}h1{font:clamp(30px,5vw,54px) Georgia;margin:12px 0}p{max-width:75ch;color:#bad0d3}nav,section{display:flex;gap:14px;align-items:center;flex-wrap:wrap}select,button{padding:12px;background:#163039;border:1px solid #426067;border-radius:7px;color:white;font:inherit;max-width:100%}section{margin-top:18px}article{flex:1;min-width:min(315px,100%)}canvas{display:block;width:100%;margin:10px 0;border-radius:6px}footer{margin-top:24px;border-top:1px solid #315058;padding-top:18px}b{display:block}
+</style>
+<nav><small>CERRO GORDO / VISUAL EVIDENCE</small><a href="shell.html">3D shell</a><a href="footage.html">Film index</a></nav>
+<h1>Mine plans on film</h1>
+<p>A search of 1,298 previews from ten episodes found two recurring diagrams. Matching numbers mark image features that line up across previews. An editor may reuse a shot. Even a close match cannot establish a second visit, a camera path or the distance between levels.</p>
+<nav><select aria-label="Comparison"></select><button>Hide marks</button></nav>
+<section></section>
+<h2>Align the drawings</h2>
+<label>First drawing <input type="range" min="0" max="100" value="50" aria-label="Second drawing opacity"> Second drawing</label>
+<div style="position:relative;overflow:hidden;max-width:760px;background:#192a30"><canvas id="first" width="640" height="360" style="margin:0"></canvas><canvas id="second" width="640" height="360" style="position:absolute;inset:0;margin:0;transform-origin:0 0;opacity:.5"></canvas></div>
+<p>The overlay aligns the paper diagrams only. The images come from YouTube previews. Timestamps are approximate. The 3D links show estimated depth for each image, including the paper itself.</p><footer></footer>
+<script src="depth/catalog.js"></script><script src="matches.js"></script>
+<script>
+const sheets={},select=document.querySelector('select'),btn=document.querySelector('button'),box=document.querySelector('section')
+let marks=true,version=0
+const cache={}
+function get(id){
+ return cache[id]??=new Promise((resolve,reject)=>{
+ const s=document.createElement('script');s.src='episodes/'+id+'.js';s.onload=()=>resolve(sheets[id]);s.onerror=()=>reject(Error('Could not load episode'));document.head.append(s)})
+}
+async function draw(){
+ const seq=++version,[a,i,b,j,n,points,label,H]=matches[select.selectedIndex]
+ const cards=await Promise.all([[a,i],[b,j]].map(async([id,index],side)=>{
+ const [w,h,total,cols,rows,ms,tiles]=await get(id),im=new Image()
+ im.src=tiles[Math.floor(index/(cols*rows))];await im.decode()
+ const card=document.createElement('article'),sec=index*ms/1000
+ card.innerHTML='<b>'+catalog[id][3]+'</b><canvas width="640" height="360"></canvas><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+id+'&t='+sec+'s">Watch near '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+' ↗</a>　<a href="shell.html?v='+id+'&i='+index+'">3D view</a>'
+ const c=card.querySelector('canvas').getContext('2d'),cw=im.width/cols
+ c.drawImage(im,index%cols*cw,Math.floor(index/cols)%rows*h,cw,h,0,0,640,360)
+ c.font='bold 17px system-ui';c.textAlign='center'
+ card.raw=im;card.crop=[index%cols*cw,Math.floor(index/cols)%rows*h,cw,h]
+ if(marks)points.forEach((pt,k)=>{const x=pt[2*side]*2,y=pt[2*side+1]*2;c.beginPath();c.arc(x,y,13,0,7);c.fillStyle='#ffce73';c.fill();c.fillStyle='#08181c';c.fillText(k+1,x,y+6)})
+ return card}))
+ if(seq!==version)return
+ const layers=['first','second'].map(id=>document.getElementById(id))
+ cards.forEach((card,index)=>layers[index].getContext('2d').drawImage(card.raw,...card.crop,0,0,640,360))
+ const [u,v,w,x,y,z,g,h]=H
+ function align(){
+ const scale=layers[0].clientWidth/640
+ layers[1].style.transform='matrix3d('+[u,x,0,g/scale,v,y,0,h/scale,0,0,1,0,w*scale,z*scale,0,1].join(',')+')'
+ }
+ window.onresize=align;align()
+ document.querySelector('input').oninput=e=>layers[1].style.opacity=e.target.value/100
+ box.replaceChildren(...cards);document.querySelector('footer').textContent=n+' feature matches · '+points.length+' marked. '+label
+}
+matches.forEach((r,i)=>select.add(new Option((i+1)+' / '+r[6],i)))
+function refresh(){draw().catch(e=>box.textContent=e.message)}
+select.onchange=refresh;btn.onclick=()=>{marks=!marks;btn.textContent=marks?'Hide marks':'Show marks';refresh()};refresh()
+</script></html>
