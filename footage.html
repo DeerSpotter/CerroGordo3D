@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerro Gordo · Film index</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:22px;background:#0c151b;color:#e8f3f0;font:15px/1.5 system-ui}small{color:#efba77;font:12px monospace;letter-spacing:1px}h1{font:32px Georgia;margin:6px 0}a{color:#80e4d1}p{color:#b3caca}input,select,button{background:#162932;color:inherit;padding:11px;border:1px solid #40616a;border-radius:6px;font-size:16px;max-width:100%}select{width:100%;margin:8px 0}input{width:min(100%,430px)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:0;padding:10px 0;background:#0c151b;z-index:1}button{cursor:pointer}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(146px,43%),1fr));gap:8px}main a{text-decoration:none;display:block;background:#162932;text-align:center;padding-bottom:4px;border-radius:5px;overflow:hidden}main a:hover{outline:2px solid #80e4d1}span{display:block;aspect-ratio:16/9;background-image:var(--sheet);background-repeat:no-repeat}
+</style>
+<header><small>GHOST TOWN LIVING / VIDEO INDEX</small><a href="index.html">Open the 3D atlas ↗</a></header>
+<h1>Channel footage</h1>
+<p id="status">Loading the catalog…</p>
+<input id="search" type="search" placeholder="Search titles or video IDs" aria-label="Search episodes">
+<select id="episode" aria-label="Episode"></select>
+<nav><button id="prev">‹ Earlier</button><button id="next">Later ›</button><a id="watch" target="_blank" rel="noopener">Watch episode ↗</a><small id="range"></small></nav>
+<main></main>
+<script>
+const el=id=>document.getElementById(id),list=el('episode'),grid=document.querySelector('main');
+let videos=[],start=0;
+function render(){
+ const item=videos.find(x=>x.id===list.value);
+ grid.replaceChildren();
+ el('prev').disabled=!start;
+ el('next').disabled=!item||start+60>=item.previews;
+ el('watch').hidden=!item;
+ el('range').textContent='';
+ if(!item)return;
+ const url='https://www.youtube.com/watch?v='+item.id;
+ el('watch').href=url;
+ const end=Math.min(item.previews,start+60),rows=Math.ceil(item.previews/10);
+ el('range').textContent=(start+1)+'–'+end+' of '+item.previews;
+ grid.style.setProperty('--sheet','url("sheets/'+item.id+'.jpg")');
+ for(let i=start;i<end;i++){
+   const sec=Math.floor(i*item.step_seconds),a=document.createElement('a'),img=document.createElement('span');
+   a.href=url+'&t='+sec+'s';a.target='_blank';a.rel='noopener';
+   img.style.backgroundSize='1000% '+rows*100+'%';
+   img.style.backgroundPosition=(i%10)*100/9+'% '+Math.floor(i/10)*100/Math.max(1,rows-1)+'%';
+   a.append(img,Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
+   grid.append(a);
+ }
+}
+function filter(){
+ const query=el('search').value.trim().toLowerCase();
+ list.replaceChildren(...videos.filter(v=>(v.title+' '+v.id).toLowerCase().includes(query)).map(v=>new Option(v.title,v.id)));
+ if(!list.options.length)list.add(new Option('No matches',''));
+ start=0;render();
+}
+el('search').oninput=filter;list.onchange=()=>{start=0;render()};
+for(const [key,delta] of [['prev',-60],['next',60]])el(key).onclick=()=>{start+=delta;render();window.scrollTo(0,0)};
+fetch('sheets/catalog.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(data=>{
+ videos=data;el('status').textContent=videos.length+' uploads · '+videos.reduce((s,v)=>s+v.previews,0).toLocaleString()+' preview frames. Tap a frame to open the approximate time on YouTube. Includes surface footage and unrelated trips.';filter();
+}).catch(e=>el('status').textContent='Unable to read catalog. Serve this folder over HTTP. '+e);
+</script></html>

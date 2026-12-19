@@ -43,20 +43,35 @@ def save_samples(vid,folder):
     return dict(previews=len(rows),step_seconds=rows[1][0] if len(rows)>1 else None)
 def decode(src,dest,keep=False):
     dest.mkdir(exist_ok=True,parents=True)
-    # Decode every frame into a JPEG and retain a per-frame luminance index.
-    pattern=dest/'frame_%07d.jpg'
-    subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',str(src),'-map','0:v:0','-vsync','0','-q:v','4',str(pattern)],check=True)
-    files=sorted(dest.glob('frame_*.jpg'))
-    if not files: raise ValueError('FFmpeg produced no JPEGs')
-    with (dest/'frames.csv').open('w') as f:
+    # FFmpeg's MJPEG encoder writes concatenated JPEGs with byte-stuffed entropy data.
+    # Consume each JPEG immediately so long videos don't fill the runner disk.
+    command=['ffmpeg','-nostdin','-v','error','-xerror','-i',str(src),'-map','0:v:0','-vsync','0','-q:v','4','-c:v','mjpeg','-f','image2pipe','pipe:1']
+    count=0
+    buffer=bytearray()
+    with (dest/'frames.csv').open('w') as f, subprocess.Popen(command,stdout=subprocess.PIPE) as proc:
         f.write('frame,bytes,gray8x8_hex\n')
-        for i,p in enumerate(files,1):
-            with Image.open(p) as img:
-                img.draft('L',(64,64))
-                pixels=img.convert('L').resize((8,8)).tobytes().hex()
-            f.write(f'{i},{p.stat().st_size},{pixels}\n')
-            if not keep and (i-1)%300:p.unlink()
-    return len(files)
+        try:
+            while chunk:=proc.stdout.read(262144):
+                buffer.extend(chunk)
+                while (end:=buffer.find(b'\xff\xd9'))>=0:
+                    jpeg=bytes(buffer[:end+2])
+                    del buffer[:end+2]
+                    if not jpeg.startswith(b'\xff\xd8'): raise ValueError('Invalid JPEG stream')
+                    count+=1
+                    with Image.open(BytesIO(jpeg)) as img:
+                        img.draft('L',(64,64))
+                        pixels=img.convert('L').resize((8,8)).tobytes().hex()
+                    f.write(f'{count},{len(jpeg)},{pixels}\n')
+                    if keep or (count-1)%300==0:
+                        (dest/f'frame_{count:07d}.jpg').write_bytes(jpeg)
+                if len(buffer)>32000000: raise ValueError('Missing JPEG end marker')
+            code=proc.wait()
+            if code: raise subprocess.CalledProcessError(code,command)
+            if buffer or not count: raise ValueError('Incomplete or empty JPEG stream')
+        except BaseException:
+            proc.kill()
+            raise
+    return count
 def run(vid,out,preview_only,keep):
     if not re.fullmatch('[A-Za-z0-9_-]{11}',vid): raise ValueError(vid)
     folder=out/vid

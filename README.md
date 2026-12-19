@@ -33,3 +33,7 @@ python tools/test_frames.py
 python tools/frames.py --preview-only --out previews
 python tools/frames.py --id=6c7MiqYdTEw --keep --out pump
 ```
+
+### Preview browser
+
+Open [Channel footage](footage.html) through the local HTTP server or a static site deployment. It includes the entire catalog regardless of title, so a video about renovations can be checked for underground clips. Each tile links to the approximate playback time. These low-resolution sheets are independent of full-frame extraction results. To regenerate the browser assets, run `python tools/catalog.py previews` after a complete preview run, or pass the unpacked artifact directories. The tool checks dimensions and coverage before replacing the catalog.
