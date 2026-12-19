@@ -54,3 +54,21 @@ python tools/depth_index.py
 ```
 
 Three.js r160 is included under the MIT license in vendor/.
+
+## Continuous walks
+
+[Open the mesh viewer](scene.html) to inspect a local triangle PLY or OBJ. Files stay on your device. OBJ material files and splats are unsupported. Orbit, pan, zoom and toggle wireframe. Display units are normalized. An existing single-frame export is useful for testing the viewer but does not become a multi-view reconstruction when loaded.
+
+Use a local video you can process. Select a continuous shot with some translation, stable lighting and visible rock texture. Do not turn widely spaced storyboard samples into a fake camera path. The wrapper checks for abrupt brightness changes and incomplete clips. A flashlight can cause a false positive and some edits can evade the check. Review the clip manually. No people masking or route registration is performed.
+
+Install FFmpeg and Python packages numpy, opencv-python-headless and trimesh in the environment used for the selected backend. Install one backend separately following its upstream instructions. The command interfaces were checked at [humanoid-video-to-3D](https://github.com/ptrckfrnk/humanoid-video-to-3D/tree/b5fbe42fe444328e9b660ed08e6f54f88ed3beb5) and [recon3d](https://github.com/jashshah999/recon3d/tree/e40cd91de0d379a4d87110f824054c75393bc1ca). These examples use an illustrative 12-second clip. Use a new output directory per run.
+
+```sh
+python tools/walk.py walk.mp4 check --start 4 --duration 12
+python tools/walk.py walk.mp4 first --start 4 --duration 12 --humanoid /path/to/humanoid-video-to-3D
+python tools/walk.py walk.mp4 second --start 4 --duration 12 --recon3d
+```
+
+The first command prepares only the clip. The alternatives request TSDF meshing with the backend's selected model or recon3d with VGGT. Open first/model/scene_mesh.ply or second/model/scene.obj in the viewer. The wrapper checks mesh integrity and writes walk.json. Scale and camera locations remain unverified. Clip checks and mesh import have been tested. End-to-end inference on mine footage has not been verified. Models and weights are subject to their upstream licenses.
+
+The mesh loaders and controls are from Three.js 0.160.1. To rebuild vendor/mesh-io.js install three@0.160.1 and esbuild, then run `npx esbuild tools/viewer-entry.js --bundle --format=iife --global-name=MeshIO --minify --outfile=vendor/mesh-io.js`.
