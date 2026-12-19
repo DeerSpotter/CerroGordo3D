@@ -82,3 +82,5 @@ python tools/walk.py "https://www.youtube.com/watch?v=6c7MiqYdTEw" level700 --st
 ```
 
 Omit `--recon3d` to prepare and check footage without installing a model. The download must exceed 500 KiB. Inspect walk.mp4 for motion, overlays and subtle edits the brightness check may miss. Cut times in walk.json are relative to the clip. Access errors stop processing. The tool never substitutes storyboard images. Keep footage and logs local.
+
+Add `--stream` to pipe the requested range from yt-dlp into FFmpeg. Only the bounded walk.mp4 is saved for OpenCV and the batch model. Both processes must succeed. Streaming needs the same media access as a file download. The 500 KiB check applies to walk.mp4 in this mode.

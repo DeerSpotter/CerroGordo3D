@@ -31,12 +31,26 @@ def validate(mesh):
         raise ValueError('Expected a non-empty triangle mesh with finite vertices')
     return dict(vertices=len(m.vertices),faces=len(m.faces))
 
+def pipe_section(command, clip):
+    """Remux a bounded video stream and require both processes to succeed."""
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as producer:
+        try:
+            decoder=subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror',
+                                    '-i','pipe:0','-map','0:v:0','-an','-c:v','copy',
+                                    str(clip)],stdin=producer.stdout)
+        finally:
+            producer.stdout.close()
+        status=producer.wait()
+        if status or decoder.returncode:
+            sys.exit(f'Stream failed (producer={status}, FFmpeg={decoder.returncode})')
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('video',help='Local path or YouTube URL')
     p.add_argument('destination',type=Path)
     p.add_argument('--start',type=float,default=0)
     p.add_argument('--duration',type=float,required=True)
+    p.add_argument('--stream',action='store_true',help='Pipe a YouTube section directly to FFmpeg')
     p.add_argument('--frames',type=int,default=40)
     group=p.add_mutually_exclusive_group()
     group.add_argument('--humanoid',type=Path,help='Path to installed humanoid-video-to-3D checkout')
@@ -49,18 +63,25 @@ def main():
     from urllib.parse import urlsplit
     url=urlsplit(a.video)
     remote=url.scheme in ('http','https')
+    if a.stream and not remote:p.error('--stream requires a YouTube URL')
     if remote:
         if url.hostname not in {'youtube.com','www.youtube.com','m.youtube.com','youtu.be'}:
             p.error('Expected a YouTube URL')
         source=out/'section.mp4'
-        subprocess.run([sys.executable,'-m','yt_dlp','--no-playlist','--js-runtimes','node',
+        command=[sys.executable,'-m','yt_dlp','--no-playlist','--js-runtimes','node',
                         '-f','bv*[ext=mp4]','--download-sections',f'*{a.start}-{a.start+a.duration}',
-                        '--force-keyframes-at-cuts','-o',str(source),'--',a.video],check=True)
+                        '--force-keyframes-at-cuts','-o','-' if a.stream else str(source),'--',a.video]
+        if a.stream:
+            pipe_section(command,clip)
+            source=clip
+        else:
+            subprocess.run(command,check=True)
         if source.stat().st_size<=500*1024:
             sys.exit('Downloaded section did not exceed 500 KiB')
     else:
         source=Path(a.video).resolve()
-    subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-ss',str(0 if remote else a.start),'-i',str(source),'-t',str(a.duration),'-map','0:v:0','-an','-c:v','libx264','-crf','17','-pix_fmt','yuv420p',str(clip)],check=True)
+    if not a.stream:
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-ss',str(0 if remote else a.start),'-i',str(source),'-t',str(a.duration),'-map','0:v:0','-an','-c:v','libx264','-crf','17','-pix_fmt','yuv420p',str(clip)],check=True)
     report=inspect(clip)
     report.update(source=a.video if remote else source.name,start=a.start,requested_seconds=a.duration,scale='unverified')
     def save():
