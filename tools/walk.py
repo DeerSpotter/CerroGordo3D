@@ -1,4 +1,4 @@
-"""Prepare an uncut local walk and run one installed mesh backend."""
+"""Prepare an local or YouTube walk and run one installed mesh backend."""
 import argparse,json,subprocess,sys
 from pathlib import Path
 import cv2
@@ -33,7 +33,7 @@ def validate(mesh):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('video',type=Path)
+    p.add_argument('video',help='Local path or YouTube URL')
     p.add_argument('destination',type=Path)
     p.add_argument('--start',type=float,default=0)
     p.add_argument('--duration',type=float,required=True)
@@ -46,9 +46,23 @@ def main():
     out=a.destination.resolve()
     out.mkdir(parents=True,exist_ok=False)
     clip=out/'walk.mp4'
-    subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-ss',str(a.start),'-i',str(a.video.resolve()),'-t',str(a.duration),'-map','0:v:0','-an','-c:v','libx264','-crf','17','-pix_fmt','yuv420p',str(clip)],check=True)
+    from urllib.parse import urlsplit
+    url=urlsplit(a.video)
+    remote=url.scheme in ('http','https')
+    if remote:
+        if url.hostname not in {'youtube.com','www.youtube.com','m.youtube.com','youtu.be'}:
+            p.error('Expected a YouTube URL')
+        source=out/'section.mp4'
+        subprocess.run([sys.executable,'-m','yt_dlp','--no-playlist','--js-runtimes','node',
+                        '-f','bv*[ext=mp4]','--download-sections',f'*{a.start}-{a.start+a.duration}',
+                        '--force-keyframes-at-cuts','-o',str(source),'--',a.video],check=True)
+        if source.stat().st_size<=500*1024:
+            sys.exit('Downloaded section did not exceed 500 KiB')
+    else:
+        source=Path(a.video).resolve()
+    subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-ss',str(0 if remote else a.start),'-i',str(source),'-t',str(a.duration),'-map','0:v:0','-an','-c:v','libx264','-crf','17','-pix_fmt','yuv420p',str(clip)],check=True)
     report=inspect(clip)
-    report.update(source=a.video.name,start=a.start,requested_seconds=a.duration,scale='unverified')
+    report.update(source=a.video if remote else source.name,start=a.start,requested_seconds=a.duration,scale='unverified')
     def save():
         (out/'walk.json').write_text(json.dumps(report,indent=2))
     save()

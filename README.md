@@ -72,3 +72,13 @@ python tools/walk.py walk.mp4 second --start 4 --duration 12 --recon3d
 The first command prepares only the clip. The alternatives request TSDF meshing with the backend's selected model or recon3d with VGGT. Open first/model/scene_mesh.ply or second/model/scene.obj in the viewer. The wrapper checks mesh integrity and writes walk.json. Scale and camera locations remain unverified. Clip checks and mesh import have been tested. End-to-end inference on mine footage has not been verified. Models and weights are subject to their upstream licenses.
 
 The mesh loaders and controls are from Three.js 0.160.1. To rebuild vendor/mesh-io.js install three@0.160.1 and esbuild, then run `npx esbuild tools/viewer-entry.js --bundle --format=iife --global-name=MeshIO --minify --outfile=vendor/mesh-io.js`.
+
+### Prepare a YouTube segment
+
+Install FFmpeg and Node.js on PATH, plus `python -m pip install -U "yt-dlp[default]" opencv-python-headless numpy trimesh`. Use an unused output directory. Times are seconds from the episode start. This example tests a candidate range, 22:50–23:20, whose continuity is unknown.
+
+```sh
+python tools/walk.py "https://www.youtube.com/watch?v=6c7MiqYdTEw" level700 --start 1370 --duration 30 --recon3d
+```
+
+Omit `--recon3d` to prepare and check footage without installing a model. The download must exceed 500 KiB. Inspect walk.mp4 for motion, overlays and subtle edits the brightness check may miss. Cut times in walk.json are relative to the clip. Access errors stop processing. The tool never substitutes storyboard images. Keep footage and logs local.
