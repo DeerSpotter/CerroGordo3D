@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerro Gordo · Walk capture</title>
+<style>
+body{margin:5vh auto;padding:0 5%;max-width:780px;background:#0c151b;color:#edf1ea;font:16px/1.55 system-ui}a{color:#83e3ce}small{color:#efba77;letter-spacing:2px}h1{font:36px Georgia;margin:12px 0}video{width:100%;max-height:42vh;background:#040909;border-radius:12px}button,input{max-width:100%;font:inherit}button{padding:10px 16px;background:#83e3ce;color:#112829;border:none;border-radius:6px;cursor:pointer}button:disabled{opacity:.55}output{display:block;margin:14px 0;color:#efba77}section{background:#162932;padding:20px;border-radius:12px;margin:16px 0}p{color:#bed0d1}
+</style>
+<small>CERRO GORDO / FIELD VIDEO</small>
+<h1>Capture a walk</h1>
+<a href="footage.html">Film index</a> · <a href="https://www.youtube.com/watch?v=6c7MiqYdTEw&t=1370s" target="_blank" rel="noopener">700 level · 22:50 ↗</a>
+<p>Choose footage you have permission to use. Aim for 15–30 seconds of forward movement in a single shot. Watch for edits or black frames. Everything stays on this device.</p>
+<section><b>iPhone or local file</b><p>Use a landscape screen recording or original clip. Trim it in Photos, then choose the clip below.</p>
+<input type="file" id="pick" accept="video/*" aria-label="Choose a recording"></section>
+<section><b>Desktop browser</b><p>Play the episode in a separate tab. Select only that tab in the sharing dialog. Recording starts immediately and stops after 30 seconds. Audio is off.</p>
+<button id="rec">Record a tab</button> <button id="stop" disabled>Stop</button></section>
+<output id="status" aria-live="polite">Waiting for footage</output>
+<video controls playsinline muted></video>
+<p><a id="save" hidden>Save recording</a></p>
+<p>Review the clip, then attach the video in chat for processing or use the <a href="https://github.com/DeerSpotter/CerroGordo3D#readme">local reconstruction instructions</a>.</p>
+<script>
+const el=id=>document.getElementById(id), v=document.querySelector('video'), msg=el('status'),save=el('save'),rec=el('rec'),stopBtn=el('stop'),pick=el('pick')
+let url,stream,recorder,timer
+function show(file,name){
+ if(url)URL.revokeObjectURL(url)
+ url=URL.createObjectURL(file); v.src=url; save.href=url; save.download=name;save.hidden=false
+ msg.textContent='Checking playback…'
+}
+v.onloadedmetadata=()=>msg.textContent=v.videoWidth+' × '+v.videoHeight+' · '+(Number.isFinite(v.duration)?v.duration.toFixed(1)+' seconds':'Review playback')+' · Check for cuts'
+v.onerror=()=>msg.textContent='This browser cannot play the recording. Check the original file.'
+pick.onchange=()=>{const f=pick.files[0];if(f)show(f,f.name)}
+function finish(){
+ clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());rec.disabled=pick.disabled=false;stopBtn.disabled=true
+}
+function stop(){if(recorder?.state==='recording')recorder.stop()}
+stopBtn.onclick=stop
+if(!navigator.mediaDevices?.getDisplayMedia||!window.MediaRecorder){rec.disabled=true;rec.textContent='Tab capture unavailable here'}
+rec.onclick=async()=>{
+ rec.disabled=pick.disabled=true
+ try{
+ stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})
+ const track=stream.getVideoTracks()[0],type=track.getSettings().displaySurface
+ if(type&&type!=='browser')throw Error('Choose a single browser tab for privacy.')
+ const chunks=[]
+ recorder=new MediaRecorder(stream,{videoBitsPerSecond:8000000})
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+ let error
+ recorder.onerror=e=>{error=e.error.message;finish();msg.textContent=error}
+ recorder.onstop=()=>{
+ finish()
+ if(error||!chunks.length){msg.textContent=error||'No video was captured.';return}
+ const mime=chunks[0].type
+ show(new Blob(chunks,{type:mime}),mime.includes('mp4')?'walk.mp4':'walk.webm')
+ }
+ track.onended=stop;recorder.start(1000);stopBtn.disabled=false;timer=setTimeout(stop,30000)
+ msg.textContent='Recording · stops automatically after 30 seconds'
+ }catch(e){finish();msg.textContent=e.message}
+}
+</script></html>
