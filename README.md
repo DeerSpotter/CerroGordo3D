@@ -37,3 +37,20 @@ python tools/frames.py --id=6c7MiqYdTEw --keep --out pump
 ### Preview browser
 
 Open [Channel footage](footage.html) through the local HTTP server or a static site deployment. It includes the entire catalog regardless of title, so a video about renovations can be checked for underground clips. Each tile links to the approximate playback time. These low-resolution sheets are independent of full-frame extraction results. To regenerate the browser assets, run `python tools/catalog.py previews` after a complete preview run, or pass the unpacked artifact directories. The tool checks dimensions and coverage before replacing the catalog.
+
+## 3D frame viewer
+
+Open [the 3D viewer](shell.html) or select **3D view** on an eligible atlas frame. **3D sample** opens a selected view from the same episode when the current frame is outside the processed range. Drag to orbit, choose Cutaway to remove the near half, or use Camera to return to the original perspective. Save PLY exports a complete colored mesh in arbitrary local units. The background grid has no physical scale.
+
+The browser projects a 160 × 90 depth estimate onto camera rays using an assumed field of view. Each image has its own depth normalization. Large jumps leave gaps in the mesh. A camera cut, moving person or deep shadow can produce misleading surfaces. No route, distance, or tunnel connection can be established from this viewer alone.
+
+The depth builder uses [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) with reduced input resolution on selected ranges of the existing episode previews. It finds adjacent SIFT correspondences and estimates a planar homography with RANSAC. Matches need 14 inliers, a 65% inlier ratio and 12% spatial coverage. During blending, only pixels with similar color and relative depth contribute. Reused footage and stationary shots can match. This is a visual estimate without calibrated multi-view triangulation.
+
+To regenerate, install numpy, onnxruntime and opencv-python-headless. Download the model's onnx/model_quantized.onnx. From the project root run:
+
+```sh
+python tools/depth.py /path/to/model_quantized.onnx
+python tools/depth_index.py
+```
+
+Three.js r160 is included under the MIT license in vendor/.

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerro Gordo · 3D frame viewer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1218;color:#eff3ef;font:15px/1.45 system-ui}header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #2d4149;padding:16px 3%}h1{font:28px Georgia;margin:0}small{font:12px monospace;letter-spacing:1px;color:#e9bc84}a,select,button{font:inherit;color:inherit;padding:8px 11px;border:1px solid #3d5864;background:#172832;border-radius:6px;text-decoration:none;cursor:pointer}button[aria-pressed=true],button:hover,a:hover{color:#8ee9d7;border-color:#74dac7}button:disabled{opacity:.44;cursor:default}main{display:grid;grid-template-columns:1fr 360px;min-height:calc(100dvh - 84px)}article{position:relative;background:radial-gradient(ellipse at 45% 45%,#25444e,#0b141a 75%);min-height:540px;overflow:hidden}canvas{width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}nav{position:absolute;top:15px;left:16px;right:12px}#label{position:absolute;bottom:15px;left:18px;right:12px;pointer-events:none;text-shadow:0 1px 4px black}aside{padding:20px;background:#101f28}select,input,img{width:100%;margin:8px 0}input{accent-color:#6bddc5}img{aspect-ratio:16/9;display:block;border-radius:6px}p{color:#b1c6cd;margin:10px 0;font-size:14px}.row{justify-content:space-between}#source{color:#80e6d1}#status{color:#ffd596}#hint{font-size:13px;color:#aac0c8}#error{color:#ffb398} @media(max-width:780px){main{display:block}article{height:53dvh;min-height:320px}header{padding:10px 12px}h1{font-size:21px}aside{padding:14px}nav{top:9px;left:9px;gap:4px}button,a{font-size:13px;padding:7px 8px}#label{bottom:9px;left:10px}#ref{max-height:180px;object-fit:contain;background:#081115}}
+</style></head><body>
+<header><div><small>CERRO GORDO / FILM STUDY</small><h1>Underground in 3D</h1></div><div class="row"><a href="index.html">Mine map</a><a href="footage.html">All footage</a></div></header>
+<main><article><canvas id="stage"></canvas><nav><button id="orbit">Orbit</button><button id="eye">Camera</button><button id="cut">Cutaway</button><button id="wire">Mesh</button><button id="less">−</button><button id="more">+</button></nav>
+<div id="label"><div id="error" role="alert"></div><div id="status">Preparing depth map…</div><div id="hint">Drag to rotate · Pinch or scroll to zoom</div></div></article>
+<aside><small>SELECT A SCENE</small><select id="episode" aria-label="Episode"></select>
+<div class="row"><button id="prev">‹ Earlier</button><a id="source" target="_blank" rel="noopener"></a><button id="next">Later ›</button></div>
+<input type="range" id="seek" aria-label="Video frame">
+<div class="row"><button id="match">Next matched pair</button><button id="fuse">Blend pair</button></div>
+<p id="info"></p>
+<label for="strength">Depth relief</label><input id="strength" type="range" min="0" max="150" value="100">
+<div class="row"><small>SOURCE PREVIEW</small><button id="export">Save PLY</button></div><img id="ref" alt="Video preview used to create the mesh">
+<p>Depth comes from a model’s estimate of near and far surfaces. The shell ends at the camera’s field of view. It has no measured scale or mine coordinates.</p>
+<details><summary>How this works</summary><p>Depth Anything V2 Small predicts relative depth from each sampled image. A perspective mesh carries the original colors. Matched views use shared features to align the previous image and blend consistent pixels. Large depth discontinuities stay open. Repeated shots may match without providing a second viewpoint.</p><p>Samples can include people, equipment, surface shots or edits. Episode names describe context only. Never use this reconstruction for navigation.</p></details></aside></main>
+<script src="vendor/three.min.js"></script><script src="depth/catalog.js"></script><script src="shell.js"></script></body></html>
