@@ -14,3 +14,22 @@ Drag to rotate, choose a depth, or switch to **86 plan**. Use **Compare** to pin
 - This independent historical visualization is unsuitable for underground navigation.
 
 Episode preview data is stored by YouTube video ID in `episodes/`. Video imagery belongs to its respective rights holders.
+
+## Frame extraction
+
+The catalog in [videos.json](videos.json) covers 125 uploads returned by the channel's Videos tab, including the 25 atlas episodes. Shorts, live streams and private uploads were outside this snapshot. An entry does not imply an underground visit.
+
+[Run the extractor](https://github.com/DeerSpotter/CerroGordo3D/actions/workflows/frames.yml) with a blank video field for the catalog or set one YouTube ID. Changing the catalog on main triggers a batch. The 25 independent groups run at most three at once. Jobs continue through individual failures, publish results and report failure if any full download or decode failed. Public YouTube downloads can fail from hosted runners.
+
+Each successful download must exceed 500,000 bytes. FFmpeg decodes every video frame to JPEG without frame-rate conversion. The default retains a grayscale 8×8 signature, index and size for every frame plus every 300th JPEG starting with the first. The signatures are for coarse comparison, not photogrammetry. To retain all full-size JPEGs, select one ID and enable keep. This can require multiple GB. GitHub artifacts expire after one day. Results do not automatically change the atlas.
+
+Contact sheets are independent lower-resolution storyboard samples ordered left to right in rows of ten. The report gives the sample interval. A preview-only result has zero full frames. Inspect the job summary and diagnostics.log for failures.
+
+For local runs use Python 3.11+, Node 22 and FFmpeg on PATH. Choose a new output directory each time.
+
+```sh
+python -m pip install Pillow 'yt-dlp[default]'
+python tools/test_frames.py
+python tools/frames.py --preview-only --out previews
+python tools/frames.py --id=6c7MiqYdTEw --keep --out pump
+```
